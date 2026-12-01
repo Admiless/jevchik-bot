@@ -35,14 +35,14 @@ def jevchik_reply(text: str, user: str) -> str:
     if any(k in t for k in ["usdt", "крипт", "заработок", "инвест", "доход", "пассив"]):
         return f"{u} хотел лёгких денег. Лёгкие деньги бывают только у того, кто их предлагает — и то до первого суда. В парилку."
     if any(k in t for k in ["канал", "подпишись", "реферал", "ссылк", "реклам"]):
-        return f"{u} пришёл, насрал ссылкой и думал уйти незаметно. Не вышло. Если ты живой, кнопка ниже."
+        return f"{u} пришёл, насрал ссылкой и думал уйти незаметно. Не вышло. В парилку."
     if any(k in t for k in ["бот", "нейросет", "gpt", "сгенерир"]):
         return f"{u} пишет так, будто его сгенерировали в2019-м на сломанной GPT-2. Парилка."
     if any(k in t for k in ["ключ", "аккаунт", "продам", "дешевле", "официа"]):
         return f"{u} продаёт ключи к Claude. Ключ от парилки у нас уже есть, бесплатно."
     if any(k in t for k in ["дело", "одно дело", "партнёр", "бизнес"]):
-        return f"{u} искал партнёров для бизнеса. Нашёл веник. Считаешь, что это ошибка? Кнопка ниже."
-    return f"{u} зашёл с сообщением, которое прожило меньше, чем его совесть. То есть нисколько."
+        return f"{u} искал партнёров для бизнеса. Нашёл веник. В парилку."
+    return f"{u} принёс рекламу. Веник уже ждёт."
 
 # ── AI-классификатор (2 с таймаут, fallback на keyword) ──
 async def classify_with_ai(text: str, user: str) -> tuple[bool, str, float]:
@@ -149,7 +149,7 @@ async def on_text(message: types.Message):
     if not text or text.startswith("/"):
         return
     if is_spam(text):
-        await message.answer("Обнаружено возможное рекламное сообщение.")
+        await message.answer(jevchik_reply(text, user.username or user.first_name or "аноним"))
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("captcha_"))
 async def captcha_ok(callback: types.CallbackQuery):
