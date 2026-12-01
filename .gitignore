@@ -1,0 +1,73 @@
+# Git ignore для проекта Jevchik
+# Секреты и окружение
+.env
+.env.local
+.env.*.local
+
+# Служебные папки инструментов
+.gigatool/
+.gigatool.json
+
+# Мусор ОС
+.DS_Store
+Thumbs.db
+
+# Внутренние заметки (не нужны заказчику)
+map.md
+index.md
+SHORTHAND.md
+
+# Архивы и временные файлы
+Archive/
+*.zip
+*.tar.gz
+*.tgz
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Виртуальное окружение
+.venv/
+venv/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Логи
+*.log
+logs/
+
+# Тесты / покрытие
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# mypy / ruff
+.mypy_cache/
+.ruff_cache/

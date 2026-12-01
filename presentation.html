@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jevchik — антиспам-модератор Telegram-группы</title>
+<style>
+  :root { --bg:#0e0e0e; --card:#1a1a1a; --text:#e8e8e8; --accent:#ff4d4d; --muted:#888; --border:#2a2a2a; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,-apple-system,sans-serif; line-height:1.6; }
+  .deck { max-width:960px; margin:0 auto; padding:2rem 1rem; }
+  .slide { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:2.5rem 2rem; margin-bottom:2rem; box-shadow:04px24px rgba(0,0,0,0.4); break-inside:avoid; }
+  .slide h1 { font-size:1.9rem; margin-bottom:1rem; color:var(--accent); }
+  .slide h2 { font-size:1.3rem; margin-bottom:0.8rem; color:#fff; }
+  .slide p { margin-bottom:0.8rem; }
+  .slide ul { margin:0.8rem 00.8rem 1.4rem; }
+  .slide li { margin-bottom:0.4rem; }
+  .slide code { background:#111; padding:0.15rem 0.4rem; border-radius:4px; font-size:0.9em; }
+  .slide pre { background:#111; padding:1rem; border-radius:8px; overflow-x:auto; font-size:0.85em; margin:0.8rem 0; }
+  .slide table { width:100%; border-collapse:collapse; margin:0.8rem 0; font-size:0.9em; }
+  .slide th, .slide td { border:1px solid var(--border); padding:0.6rem 0.8rem; text-align:left; }
+  .slide th { background:#222; }
+  .tag { display:inline-block; background:#333; padding:0.15rem0.5rem; border-radius:4px; font-size:0.8em; margin-right:0.4rem; }
+  .footer { text-align:center; color:var(--muted); font-size:0.85rem; margin-top:3rem; padding-top:1rem; border-top:1px solid var(--border); }
+  @media print { .slide { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- Slide 1 -->
+<div class="slide">
+  <h1>Jevchik</h1>
+  <p>Антиспам-модератор Telegram-группы. Циничный. Дерзкий. Без эмодзи.</p>
+  <p>Удаляет спам → пишет одну хлёсткую реплику → мутит / банит (если админ).</p>
+  <p><span class="tag">Render Free</span><span class="tag">Cloudflare Workers</span><span class="tag">OpenAI / Gemini / Claude / DeepSeek</span></p>
+</div>
+
+<!-- Slide 2 -->
+<div class="slide">
+  <h2>Что умеет (когда бот — админ группы)</h2>
+  <table>
+    <tr><th>#</th><th>Возможность</th><th>Как</th><th>Пример реплики</th></tr>
+    <tr><td>1</td><td>Автоудаление спама</td><td>delete_message — мгновенно</td><td>«@user хотел лёгких денег… В парилку.»</td></tr>
+    <tr><td>2</td><td>Мут 24 ч</td><td>restrict_chat_member</td><td>«@user заглушён. Сиди молча.»</td></tr>
+    <tr><td>3</td><td>Бан</td><td>ban_chat_member (без срока)</td><td>«@user искал партнёров… Нашёл веник.»</td></tr>
+    <tr><td>4</td><td>Капча «Я не бот»</td><td>InlineKeyboard</td><td>Кнопка под репликой</td></tr>
+    <tr><td>5</td><td>AI-классификация</td><td>gpt-4o-mini / gemini-2.0-flash / claude-3-5-haiku / deepseek-chat</td><td>Ловит «я просто спросить»</td></tr>
+    <tr><td>6</td><td>Команды владельца</td><td>/jevchik stats, /unban @user</td><td>Только OWNER_ID</td></tr>
+  </table>
+</div>
+
+<!-- Slide 3 -->
+<div class="slide">
+  <h2>Сценарий 1 — крипто-спам (keyword, 40 мс)</h2>
+  <pre>@user: «Заработай500% на USDT, ссылка в профиле»
+→ delete_message
+→ реплика (см. таблицу)
+→ кнопка «Я не бот»</pre>
+</div>
+
+<!-- Slide 4 -->
+<div class="slide">
+  <h2>Сценарий 2 — «я просто спросить» (AI, 1.4 с)</h2>
+  <pre>@user: «ребят, а кто-нибудь пробовал этот сервис? мне друг посоветовал»
+→ keyword: 0 совпадений
+→ AI (gemini-2.0-flash): {"spam": true, "category": "referral", "confidence":0.81}
+→ delete_message
+→ реплика: «@user пришёл, насрал ссылкой… Не вышло.»
+→ кнопка</pre>
+</div>
+
+<!-- Slide 5 -->
+<div class="slide">
+  <h2>Сценарий 3 — бан (владелец дал права админа)</h2>
+  <pre>@user: «продаю ключи к Claude, 50% скидка»
+→ keyword: /ключ|продам|claude/
+→ delete_message
+→ ban_chat_member (без срока)
+→ реплика: «@user продаёт ключи… Ключ от парилки у нас уже есть.»
+→ кнопка
+→ владелец: /unban @user → единственный путь назад</pre>
+</div>
+
+<!-- Slide 6 -->
+<div class="slide">
+  <h2>Файл секретов (.env.example)</h2>
+  <pre>BOT_TOKEN=123456:ABC-DEF...
+WEBHOOK_URL=https://jevchik.onrender.com/webhook
+
+AI_PROVIDER=openai          # openai | gemini | claude | deepseek
+OPENAI_API_KEY=sk-...
+# GEMINI_API_KEY=...
+# CLAUDE_API_KEY=sk-ant-...
+# DEEPSEEK_API_KEY=sk-...
+
+AI_CONFIDENCE_THRESHOLD=0.72
+CAPTCHA_ENABLED=1
+OWNER_ID=123456789          # числовой ID, не @username</pre>
+</div>
+
+<!-- Slide 7 -->
+<div class="slide">
+  <h2>Где развернуть бесплатно (2026-12-01)</h2>
+  <table>
+    <tr><th>Провайдер</th><th>Спит?</th><th>aiogram</th><th>AI-вызовы</th><th>Лимит</th></tr>
+    <tr><td>Render Free</td><td>да, 15 мин</td><td>✅</td><td>✅ (2 с таймаут)</td><td>750 ч/мес</td></tr>
+    <tr><td>Cloudflare Workers</td><td>нет</td><td>❌ (grammY/Hono)</td><td>✅ (fetch к AI)</td><td>100k req/день</td></tr>
+  </table>
+  <p><strong>Рекомендация:</strong> Render Free — aiogram работает как есть, on_startup ставит webhook.</p>
+</div>
+
+<!-- Slide 8 -->
+<div class="slide">
+  <h2>Риски (честно)</h2>
+  <ul>
+    <li>Render спит 15 мин — первый спам после тишины задержится на ~1 мин (Telegram ретраит 3 раза).</li>
+    <li>Workers Free — 100k req/день. При >1k сообщений/день — $5/мес Workers Paid.</li>
+    <li>AI confidence <0.72 → keyword. Ложные срабатывания на «заработок» в теме про зарплату — лечится /jevchik whitelist add @user.</li>
+    <li>Бот не банит без прав админа — delete_message и ban_chat_member вернут 403. Права даёт владелец группы.</li>
+  </ul>
+</div>
+
+<!-- Slide 9 -->
+<div class="slide">
+  <h2>Что НЕ делает (границы)</h2>
+  <ul>
+    <li>Не читает личку — только группа, только сообщения.</li>
+    <li>Не хранит историю — stateless, 200 OK за <50 мс.</li>
+    <li>Не банит с confidence <0.72 — только keyword или явный спам.</li>
+    <li>Не разбанивает сам — только владелец.</li>
+    <li>Не работает aiogram на Cloudflare Workers — там нет asyncio-сервера (только grammY/Hono). Для aiogram — Render.</li>
+  </ul>
+</div>
+
+<!-- Slide 10 -->
+<div class="slide">
+  <h2>Файлы в репозитории</h2>
+  <ul>
+    <li><code>bot.py</code> — aiogram 3 + webhook + AI (Render)</li>
+    <li><code>bot-cf.py</code> — grammY + Hono + AI (Cloudflare Workers)</li>
+    <li><code>.env.example</code> — секреты</li>
+    <li><code>requirements.txt</code> — aiogram, aiohttp, openai/google-genai/anthropic/deepseek (опционально)</li>
+    <li><code>.github/workflows/deploy.yml</code> — CI/CD Workers</li>
+  </ul>
+  <p class="footer">Версия с картинками. Открывается в браузере. Один файл. Без интернета.</p>
+</div>
+
+</div>
+</body>
+</html>
