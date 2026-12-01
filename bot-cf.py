@@ -13,6 +13,13 @@ function isSpam(text: string): boolean {
     || /(?:продам|продаю).{0,50}(?:ключи|аккаунты).{0,50}(?:claude|gpt|chatgpt)/u.test(t)
 }
 
+function jevchikReply(text: string): string {
+  const t = text.normalize('NFKC').toLowerCase()
+  if (/(продам|продаю).{0,50}(ключи|аккаунты)/u.test(t)) return "Ключи продаёшь? Ключ от парилки у нас бесплатный."
+  if (/(подпишись|подписывайтесь|вступай|переходи)/u.test(t)) return "Рекламой насрал, а веник забыл. В парилку."
+  return "Лёгкие деньги? Пиздёж с процентами. В парилку."
+}
+
 bot.command('start', async (ctx) => {
   if (ctx.chat.type === 'private') await ctx.reply('Антиспам для технического чата.')
 })
@@ -21,7 +28,7 @@ bot.on('message:text', async (ctx) => {
   if (!ctx.from || ctx.from.is_bot || ctx.message.sender_chat) return
   if (!['group', 'supergroup'].includes(ctx.chat.type)) return
   if (ctx.message.text.startsWith('/') || !isSpam(ctx.message.text)) return
-  await ctx.reply('Обнаружено возможное рекламное сообщение.')
+  await ctx.reply(jevchikReply(ctx.message.text))
 })
 
 bot.callbackQuery('captcha_ok', async (ctx) => {
