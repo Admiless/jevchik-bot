@@ -3,15 +3,19 @@ import os
 import re
 import time
 import hashlib
+import unicodedata
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart, Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ChatPermissions
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 WEBHOOK_PATH = "/webhook"
-WEBHOOK_URL = os.getenv("WEBHOOK_URL", "") + WEBHOOK_PATH
+WEBHOOK_URL = os.getenv("WEBHOOK_URL", "").rstrip("/")
+if not WEBHOOK_URL.endswith(WEBHOOK_PATH):
+    WEBHOOK_URL += WEBHOOK_PATH
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
-AI_PROVIDER = os.getenv("AI_PROVIDER", "openai")
+AI_PROVIDER = os.getenv("AI_PROVIDER", "off")
 AI_THRESHOLD = float(os.getenv("AI_CONFIDENCE_THRESHOLD", "0.72"))
 CAPTCHA_ENABLED = int(os.getenv("CAPTCHA_ENABLED", "1"))
 
@@ -102,18 +106,20 @@ async def classify_with_ai(text: str, user: str) -> tuple[bool, str, float]:
         _ai_cache[key] = (False, "timeout", 0.0, now)
         return False, "timeout", 0.0
 
-# ── кнопка капчи ──
-def build_kb(user_id: int) -> InlineKeyboardMarkup:
-    if not CAPTCHA_ENABLED or user_id in _captcha_clicked:
-        return InlineKeyboardMarkup(inline_keyboard=[])
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="Я не бот", callback_data=f"captcha_{user_id}")
-    ]])
+def is_spam(text: str) -> bool:
+    t = unicodedata.normalize("NFKC", text).lower()
+    t = re.sub(r"[\u200b-\u200d\ufeff]", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return any(re.search(pattern, t) for pattern in (
+        r"(?:гарантированн\w*|без риска|без вложений|500\s*%).{0,80}(?:доход|заработ|прибыл)|(?:доход|заработ|прибыл).{0,80}(?:без риска|без вложений|500\s*%)",
+        r"(?:подпишись|подписывайтесь|вступай|переходи).{0,60}(?:канал|t\.me/)",
+        r"(?:продам|продаю).{0,50}(?:ключи|аккаунты).{0,50}(?:claude|gpt|chatgpt)",
+    ))
 
-# ── /start ──
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
-    await message.answer("Ты в техническом чате. Спам — билет в парилку.", reply_markup=build_kb(message.from_user.id))
+    if message.chat.type == "private":
+        await message.answer("Антиспам для технического чата.")
 
 # ── /jevchik stats (только владелец) ──
 @dp.message(Command("jevchik_stats"))
@@ -135,75 +141,33 @@ async def cmd_unban(message: types.Message):
 @dp.message()
 async def on_text(message: types.Message):
     user = message.from_user
-    if not user:
-        return
-    u_name = user.username or user.first_name or "аноним"
-    u_id = user.id
     text = message.text or ""
-
-    # 1. keyword — быстро
-    kw_spam = any(k in text.lower() for k in [
-        "usdt", "крипт", "заработок", "инвест", "доход", "пассив",
-        "канал", "подпишись", "реферал", "ссылк", "реклам",
-        "бот", "нейросет", "gpt", "сгенерир",
-        "ключ", "аккаунт", "продам", "дешевле", "официа",
-        "дело", "одно дело", "партнёр", "бизнес"
-    ])
-
-    # 2. AI — если keyword не сработал и порог >0
-    ai_spam = False
-    ai_conf = 0.0
-    if not kw_spam and AI_THRESHOLD > 0:
-        ai_spam, _, ai_conf = await classify_with_ai(text, u_name)
-
-    is_spam = kw_spam or (ai_spam and ai_conf >= AI_THRESHOLD)
-
-    if not is_spam:
+    if not user or user.is_bot or message.sender_chat or message.chat.type not in ("group", "supergroup"):
         return
+    if not text or text.startswith("/"):
+        return
+    if is_spam(text):
+        await message.answer("Обнаружено возможное рекламное сообщение.")
 
-    # 3. действие — удаление (бот должен быть админ)
-    try:
-        await message.delete()
-    except Exception:
-        pass  # нет прав — реплика всё равно уйдёт
-
-    # 4. реплика
-    reply = jevchik_reply(text, u_name)
-    kb = build_kb(u_id)
-    await message.answer(reply, reply_markup=kb)
-
-    # 5. бан (только если владелец дал права админа — иначе 403)
-    #    раскомментируй, когда бот станет админом:
-    # try:
-    #     await bot.ban_chat_member(message.chat.id, u_id)
-    # except Exception:
-    #     pass
-
-# ── капча ──
 @dp.callback_query(lambda c: c.data and c.data.startswith("captcha_"))
 async def captcha_ok(callback: types.CallbackQuery):
-    u_id = int(callback.data.split("_")[1])
-    if u_id in _captcha_clicked:
-        await callback.answer("Уже принято.", show_alert=False)
-        return
-    _captcha_clicked.add(u_id)
-    await callback.answer("Принято. Пиши по делу.")
-    await callback.message.edit_text("Доступ открыт. Следующее говно — в парилку.")
+    await callback.answer("Эта кнопка устарела.", show_alert=True)
 
-# ── webhook ──
 async def on_startup():
-    await bot.set_webhook(WEBHOOK_URL)
-    print("webhook set:", WEBHOOK_URL)
+    await bot.set_webhook(WEBHOOK_URL, secret_token=WEBHOOK_SECRET)
 
-async def main():
-    await on_startup()
+def main():
     from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
     from aiohttp import web
+    if not WEBHOOK_SECRET or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", WEBHOOK_SECRET):
+        raise RuntimeError("Valid WEBHOOK_SECRET required")
+    if not WEBHOOK_URL.startswith("https://"):
+        raise RuntimeError("HTTPS WEBHOOK_URL required")
     app = web.Application()
-    wh = SimpleRequestHandler(dispatcher=dp, bot=bot)
-    wh.register(app, path=WEBHOOK_PATH)
+    dp.startup.register(on_startup)
+    SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=WEBHOOK_SECRET).register(app, path=WEBHOOK_PATH)
     setup_application(app, dp, bot=bot)
     web.run_app(app, host="0.0.0.0", port=int(os.getenv("PORT", "8080")))
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
