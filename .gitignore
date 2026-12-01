@@ -71,3 +71,6 @@ htmlcov/
 # mypy / ruff
 .mypy_cache/
 .ruff_cache/
+# файлы карты проекта — собственные
+!map.md
+!index.md
